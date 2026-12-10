@@ -1,9 +1,8 @@
 # main に push したとき（または Actions 画面の「Run workflow」で）テストしてから Apps Script へ反映する
 # 準備：GitHub の Settings → Secrets and variables → Actions
 #   Secrets   CLASPRC_JSON  … 手元の ~/.clasprc.json の中身（ticket リポジトリと同じものでよい）
-#   Variables SCRIPT_ID     … スプレッドシートに付いた Apps Script のスクリプトID
-#   Variables DEPLOYMENT_ID … ウェブアプリのデプロイID（未登録ならコードの反映だけ）
-# CLASPRC_JSON か SCRIPT_ID が未登録のあいだは、テストだけして成功で終わる
+# 反映先は deploy/target.json（scriptId と deploymentId）。deploymentId が空ならコードの反映だけ
+# CLASPRC_JSON が未登録のあいだは、テストだけして成功で終わる
 name: Test and deploy to Apps Script
 on:
   push:
@@ -24,11 +23,11 @@ jobs:
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     env:
-      READY: ${{ secrets.CLASPRC_JSON != '' && vars.SCRIPT_ID != '' }}
+      READY: ${{ secrets.CLASPRC_JSON != '' }}
     steps:
-      - name: Skip until CLASPRC_JSON and SCRIPT_ID are set
+      - name: Skip until CLASPRC_JSON is set
         if: env.READY != 'true'
-        run: echo "CLASPRC_JSON か SCRIPT_ID が未登録なので、反映は飛ばします。"
+        run: echo "CLASPRC_JSON が未登録なので、反映は飛ばします。"
       - uses: actions/checkout@v4
         if: env.READY == 'true'
       - uses: actions/setup-node@v4
@@ -39,16 +38,16 @@ jobs:
         if: env.READY == 'true'
         env:
           CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
-          SCRIPT_ID: ${{ vars.SCRIPT_ID }}
-          DEPLOYMENT_ID: ${{ vars.DEPLOYMENT_ID }}
         run: |
           set -e
           printf '%s' "$CLASPRC_JSON" > ~/.clasprc.json
           if jq -e '.tokens' ~/.clasprc.json > /dev/null 2>&1; then PKG=@google/clasp@3; else PKG=@google/clasp@2; fi
+          SCRIPT_ID=$(jq -r '.scriptId' deploy/target.json)
+          DEPLOYMENT_ID=$(jq -r '.deploymentId // ""' deploy/target.json)
           printf '{"scriptId":"%s","rootDir":"src"}' "$SCRIPT_ID" > .clasp.json
           npx -y "$PKG" push --force
           if [ -n "$DEPLOYMENT_ID" ]; then
             npx -y "$PKG" deploy --deploymentId "$DEPLOYMENT_ID" --description "GitHub ${{ github.sha }}"
           else
-            echo "DEPLOYMENT_ID がないので、ウェブアプリの更新は飛ばします"
+            echo "deploymentId がないので、ウェブアプリの更新は飛ばします"
           fi

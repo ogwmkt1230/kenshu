@@ -17,10 +17,10 @@ TOKIUMで承認された稟議に、成果物を付けて「検収」を記録�
 | 設定 | 期フォルダID・管理者メール・ブランド対応（TOKIUMのブランド→フォルダ名） |
 
 ## 初めて動かす
-1. 新しいスプレッドシートを作り「拡張機能 › Apps Script」を開く。「プロジェクトの設定」のスクリプトIDを控える
-2. GitHub の Settings → Secrets and variables → Actions に `CLASPRC_JSON`（Secret）と `SCRIPT_ID`（Variable）を登録し、Actions の「Run workflow」で反映する
-3. スプレッドシートを開き直し、メニュー「検収アプリ › 初期設定」「架空の稟議を入れる」
-4. Apps Script で「デプロイ › 新しいデプロイ › ウェブアプリ」（自分として実行・組織内の全員）。出たデプロイIDを `DEPLOYMENT_ID`（Variable）に登録すると、以後は push のたびに更新される
+反映先のスクリプトIDは `deploy/target.json` にある（`1pT6bjeTIiECrGQvIjcr1OMbdZ47AIEcS-k5pPWBUX5Cis_2i8uijfPYy`）。
+1. GitHub の Settings → Secrets and variables → Actions に `CLASPRC_JSON`（Secret）を登録し、Actions の「Run workflow」で反映する
+2. スプレッドシートを開き直し、メニュー「検収アプリ › 初期設定」「架空の稟議を入れる」
+3. Apps Script で「デプロイ › 新しいデプロイ › ウェブアプリ」（自分として実行・組織内の全員）。出たデプロイIDを `deploy/target.json` の `deploymentId` に入れると、以後は push のたびに画面も更新される
 
 ## 開発
 - `node tests/run.js` でテスト（サーバー側の関数と、画面スクリプトの「//」チェック）
