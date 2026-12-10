@@ -1,0 +1,5 @@
+# clasp のログイン情報（個人の認証情報なので絶対にコミットしない）
+.clasprc.json
+.clasp.json
+node_modules/
+.DS_Store

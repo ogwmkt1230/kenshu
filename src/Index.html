@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html>
+<head>
+<base target="_top">
+<style>
+  :root { --ink:#1f2328; --sub:#656d76; --line:#d0d7de; --bg:#f6f8fa; --acc:#0969da; --ok:#1a7f37; --warn:#9a6700; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif; color:var(--ink); background:var(--bg); }
+  header { background:#fff; border-bottom:1px solid var(--line); padding:12px 20px; display:flex; align-items:center; gap:16px; flex-wrap:wrap; }
+  header h1 { font-size:17px; margin:0; }
+  .tabs button { border:1px solid var(--line); background:#fff; padding:6px 12px; border-radius:16px; cursor:pointer; font-size:13px; }
+  .tabs button.on { background:var(--ink); color:#fff; border-color:var(--ink); }
+  .who { margin-left:auto; color:var(--sub); font-size:12px; }
+  main { max-width:960px; margin:0 auto; padding:16px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:10px; padding:14px 16px; margin-bottom:10px; cursor:pointer; }
+  .card:hover { border-color:var(--acc); }
+  .row1 { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .no { font-size:12px; color:var(--sub); }
+  .chip { font-size:11px; padding:2px 8px; border-radius:10px; background:var(--bg); border:1px solid var(--line); }
+  .chip.ok { color:var(--ok); border-color:#aceebb; background:#dafbe1; }
+  .chip.wait { color:var(--warn); border-color:#f5e0a0; background:#fff8c5; }
+  .title { font-weight:600; margin:6px 0 2px; }
+  .meta { font-size:12px; color:var(--sub); }
+  .empty { text-align:center; color:var(--sub); padding:40px; }
+  .modal { position:fixed; inset:0; background:rgba(0,0,0,.35); display:none; align-items:center; justify-content:center; padding:16px; }
+  .modal.show { display:flex; }
+  .box { background:#fff; border-radius:12px; width:100%; max-width:620px; max-height:90vh; overflow:auto; padding:20px; }
+  .box h2 { font-size:16px; margin:0 0 4px; }
+  dl { display:grid; grid-template-columns:100px 1fr; gap:6px 12px; font-size:13px; margin:14px 0; }
+  dt { color:var(--sub); }
+  .drop { border:2px dashed var(--line); border-radius:10px; padding:22px; text-align:center; color:var(--sub); font-size:13px; }
+  .drop.over { border-color:var(--acc); background:#ddf4ff; }
+  .files { font-size:13px; margin:8px 0; padding-left:18px; }
+  textarea { width:100%; border:1px solid var(--line); border-radius:8px; padding:8px; font:inherit; font-size:13px; }
+  .btns { display:flex; gap:8px; justify-content:flex-end; margin-top:14px; }
+  .btn { border:1px solid var(--line); background:#fff; padding:8px 14px; border-radius:8px; cursor:pointer; font-size:13px; }
+  .btn.pri { background:var(--ok); color:#fff; border-color:var(--ok); }
+  .btn:disabled { opacity:.5; cursor:default; }
+  .hist { font-size:13px; border-top:1px solid var(--line); margin-top:14px; padding-top:10px; }
+  .hist li { margin-bottom:6px; }
+  .note { font-size:12px; color:var(--sub); }
+  .busy { position:fixed; inset:0; background:rgba(255,255,255,.7); display:none; align-items:center; justify-content:center; font-size:14px; }
+  .busy.show { display:flex; }
+</style>
+</head>
+<body>
+<header>
+  <h1>検収・成果物（試作）</h1>
+  <div class="tabs">
+    <button data-f="wait" class="on">検収がまだ</button>
+    <button data-f="done">検収済み</button>
+    <button data-f="all">すべて</button>
+  </div>
+  <div class="who" id="who"></div>
+</header>
+<main id="list"><div class="empty">読み込み中…</div></main>
+
+<div class="modal" id="modal"><div class="box" id="box"></div></div>
+<div class="busy" id="busy"><span id="busyText">処理中…</span></div>
+
+<script>
+var state = { data: null, filter: 'wait', current: null, files: [] };
+
+function $(id) { return document.getElementById(id); }
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+function yen(n) { return n === '' || n == null ? '' : Number(n).toLocaleString('ja-JP') + '円'; }
+function busy(on, text) { $('busy').classList.toggle('show', !!on); $('busyText').textContent = text || '処理中…'; }
+
+function call(fn) {
+  var args = Array.prototype.slice.call(arguments, 1);
+  return new Promise(function (ok, ng) {
+    google.script.run.withSuccessHandler(ok).withFailureHandler(ng)[fn].apply(null, args);
+  });
+}
+
+function load() {
+  call('getBoard').then(function (d) {
+    state.data = d;
+    $('who').textContent = d.me + (d.isAdmin ? '（管理者：全部の稟議）' : '（自分の稟議）');
+    render();
+  }).catch(function (e) { $('list').innerHTML = '<div class="empty">読み込めませんでした：' + esc(e.message) + '</div>'; });
+}
+
+function render() {
+  var items = state.data.list.filter(function (r) {
+    if (state.filter === 'wait') return r.kenshu.length === 0;
+    if (state.filter === 'done') return r.kenshu.length > 0;
+    return true;
+  });
+  if (!items.length) {
+    $('list').innerHTML = '<div class="empty">' + (state.filter === 'wait' ? '検収がまだの稟議はありません' : '該当する稟議はありません') + '</div>';
+    return;
+  }
+  $('list').innerHTML = items.map(function (r) {
+    var chip = r.kenshu.length ? '<span class="chip ok">検収 ' + r.kenshu.length + '回</span>' : '<span class="chip wait">検収がまだ</span>';
+    return '<div class="card" data-no="' + esc(r.no) + '">' +
+      '<div class="row1"><span class="no">' + esc(r.no) + '</span>' + chip + '<span class="chip">' + esc(r.brand) + '</span></div>' +
+      '<div class="title">' + esc(r.title) + '</div>' +
+      '<div class="meta">' + esc(r.supplier) + '　' + yen(r.amount) + '　承認 ' + esc(r.approvedAt) +
+      (state.data.isAdmin ? '　申請者 ' + esc(r.requester) : '') + '</div></div>';
+  }).join('');
+}
+
+function openItem(no) {
+  var r = state.data.list.filter(function (x) { return x.no === no; })[0];
+  state.current = r; state.files = [];
+  var hist = r.kenshu.length ? '<div class="hist"><b>これまでの検収</b><ul>' + r.kenshu.map(function (k) {
+    return '<li>' + k.n + '回目　' + esc(k.at) + '　' + esc(k.by) + '<br><span class="note">' + esc(String(k.files).replace(/\n/g, '、')) + '</span>' +
+      (k.memo ? '<br><span class="note">メモ：' + esc(k.memo) + '</span>' : '') +
+      '<br><a href="' + esc(k.folder) + '" target="_blank">成果物のフォルダを開く</a></li>';
+  }).join('') + '</ul></div>' : '';
+  $('box').innerHTML =
+    '<div class="no">' + esc(r.no) + '</div><h2>' + esc(r.title) + '</h2>' +
+    '<dl><dt>取引先</dt><dd>' + esc(r.supplier) + '</dd><dt>金額（税抜）</dt><dd>' + yen(r.amount) + '</dd>' +
+    '<dt>ブランド</dt><dd>' + esc(r.brand) + '</dd><dt>申請者</dt><dd>' + esc(r.requester) + '</dd>' +
+    '<dt>承認日</dt><dd>' + esc(r.approvedAt) + '</dd>' +
+    (r.url ? '<dt>TOKIUM</dt><dd><a href="' + esc(r.url) + '" target="_blank">稟議を開く</a></dd>' : '') + '</dl>' +
+    '<b>' + (r.kenshu.length ? (r.kenshu.length + 1) + '回目の検収' : '検収する') + '</b>' +
+    '<div class="drop" id="drop">成果物のファイルをここにドラッグ<br>または <label style="color:var(--acc);cursor:pointer">ファイルを選ぶ<input type="file" id="pick" multiple hidden></label></div>' +
+    '<ul class="files" id="files"></ul>' +
+    '<textarea id="memo" rows="2" placeholder="メモ（任意）：例）初回納品分、修正版など"></textarea>' +
+    '<div class="btns"><button class="btn" id="close">閉じる</button><button class="btn pri" id="go" disabled>検収しました</button></div>' +
+    hist;
+  $('modal').classList.add('show');
+  var drop = $('drop');
+  drop.addEventListener('dragover', function (e) { e.preventDefault(); drop.classList.add('over'); });
+  drop.addEventListener('dragleave', function () { drop.classList.remove('over'); });
+  drop.addEventListener('drop', function (e) { e.preventDefault(); drop.classList.remove('over'); addFiles(e.dataTransfer.files); });
+  $('pick').addEventListener('change', function (e) { addFiles(e.target.files); });
+  $('close').onclick = closeModal;
+  $('go').onclick = submit;
+}
+
+function addFiles(list) {
+  for (var i = 0; i < list.length; i++) {
+    if (list[i].size > 45 * 1024 * 1024) { alert(list[i].name + ' は大きすぎます（45MBまで）'); continue; }
+    state.files.push(list[i]);
+  }
+  $('files').innerHTML = state.files.map(function (f) { return '<li>' + esc(f.name) + '</li>'; }).join('');
+  $('go').disabled = state.files.length === 0;
+}
+
+function closeModal() { $('modal').classList.remove('show'); }
+
+function readB64(file) {
+  return new Promise(function (ok, ng) {
+    var fr = new FileReader();
+    fr.onload = function () { ok(String(fr.result).split(',')[1]); };
+    fr.onerror = ng;
+    fr.readAsDataURL(file);
+  });
+}
+
+function submit() {
+  var r = state.current;
+  if (!confirm('「' + r.title + '」を検収済みにします。よろしいですか？')) return;
+  var memo = $('memo').value;
+  var names = [];
+  busy(true, '保存先を用意しています…');
+  call('startKenshu', r.no).then(function (dest) {
+    var chain = Promise.resolve();
+    state.files.forEach(function (f, i) {
+      chain = chain.then(function () {
+        busy(true, 'アップロード中 ' + (i + 1) + '／' + state.files.length + '：' + f.name);
+        return readB64(f).then(function (b64) { return call('uploadFile', dest.folderId, f.name, f.type, b64); })
+          .then(function (n) { names.push(n); });
+      });
+    });
+    return chain.then(function () { return call('finishKenshu', r.no, dest.folderId, names, memo); })
+      .then(function (res) { return { res: res, path: dest.path }; });
+  }).then(function (out) {
+    busy(false); closeModal();
+    alert(out.res.n + '回目の検収を記録しました。\n保存先：' + out.path);
+    load();
+  }).catch(function (e) { busy(false); alert('うまくいきませんでした：' + e.message); });
+}
+
+document.querySelector('.tabs').addEventListener('click', function (e) {
+  if (!e.target.dataset.f) return;
+  state.filter = e.target.dataset.f;
+  Array.prototype.forEach.call(document.querySelectorAll('.tabs button'), function (b) { b.classList.toggle('on', b === e.target); });
+  render();
+});
+$('list').addEventListener('click', function (e) {
+  var c = e.target.closest('.card');
+  if (c) openItem(c.dataset.no);
+});
+$('modal').addEventListener('click', function (e) { if (e.target === $('modal')) closeModal(); });
+load();
+</script>
+</body>
+</html>
