@@ -3,6 +3,9 @@
 TOKIUMで承認された稟議に、成果物を付けて「検収」を記録するGASのウェブアプリ。
 要件を固めるための試作で、のちに Logi App へ移す想定（設計は「依頼チケットツール Logi App移行 設計書」の「TOKIUM連携：検収と成果物」）。
 
+## アプリ
+https://script.google.com/a/macros/ai-robotics.co.jp/s/AKfycbzLDkPMF3K6fF6ED2uz0c8KhiL-EknCCBvsRzNZdPoMtzJT4_5JgWSGtFvTD6HVE2dDfw/exec
+
 ## できること
 - 稟議の一覧（管理者は全部、それ以外は自分が申請した稟議だけ）
 - 稟議ごとに何回でも検収できる。成果物は
