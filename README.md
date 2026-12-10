@@ -17,7 +17,7 @@ https://script.google.com/a/macros/ai-robotics.co.jp/s/AKfycbzLDkPMF3K6fF6ED2uz0
 | タブ | 中身 |
 |---|---|
 | 請求書 | TOKIUMから取り込んだ請求書（メニュー「請求書を取り込む」、または毎時） |
-| 稟議 | 申請番号・申請名・申請者メール・ブランドなど。今は架空データ。のちにClaudeが定期的に書き込む想定 |
+| 稟議 | 申請番号・申請名・申請者メール・ブランドなど。TOKIUMのWebhookを Cloud Run の受け口（`receiver/`）が受けて書き込む。試すだけなら架空データ |
 | 検収 | 日時・請求書・稟議番号・回・検収した人・ファイル・フォルダURL・メモ |
 | 設定 | 期フォルダID・管理者メール・ブランド対応・取り込む期間 |
 
@@ -31,6 +31,9 @@ https://script.google.com/a/macros/ai-robotics.co.jp/s/AKfycbzLDkPMF3K6fF6ED2uz0
 2. スプレッドシートを開き直し、メニュー「検収アプリ › 初期設定」。試すだけなら「架空のデータを入れる」、本物は「TOKIUMのAPIキーを登録」→「請求書を取り込む」→「毎時の取り込みをオンにする」
 3. Apps Script で「デプロイ › 新しいデプロイ › ウェブアプリ」（自分として実行・組織内の全員）。出たデプロイIDを `deploy/target.json` の `deploymentId` に入れると、以後は push のたびに画面も更新される
 
+## 稟議の受け口（Cloud Run）
+TOKIUM 共通ワークフローの Webhook を受けて「稟議」タブに書き込む。作り方・載せ方は [receiver/README.md](receiver/README.md)。
+
 ## 開発
-- `node tests/run.js` でテスト（サーバー側の関数と、画面スクリプトの「//」チェック）
+- `node tests/run.js` でテスト（GAS のサーバー側の関数、画面スクリプトの「//」チェック、受け口）
 - GAS は画面のスクリプト中の `//` 以降を消すので、Index.html のスクリプトでは `//` を使わない（コメントは `/* */`）

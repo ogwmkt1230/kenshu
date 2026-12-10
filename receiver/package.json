@@ -1,0 +1,14 @@
+{
+  "name": "kenshu-tokium-webhook-receiver",
+  "version": "0.1.0",
+  "private": true,
+  "description": "TOKIUM 共通ワークフローの Webhook を受けて、検収アプリの「稟議」タブに書き込む Cloud Run の受け口",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node test/receiver.test.js"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

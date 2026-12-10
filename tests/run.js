@@ -11,4 +11,5 @@ if (bad.length) { console.error('Index.html のスクリプトに「//」があ�
 new Function(js); /* 構文チェック */
 
 require('./server.test.js');
+require('../receiver/test/receiver.test.js');
 console.log('all tests passed');
