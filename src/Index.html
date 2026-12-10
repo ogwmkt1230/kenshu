@@ -76,9 +76,14 @@ function call(fn) {
 function load() {
   call('getBoard').then(function (d) {
     state.data = d;
-    $('who').textContent = d.me + (d.isAdmin ? '（管理者：全部の稟議）' : '（自分の稟議）');
+    $('who').textContent = d.me + (d.isAdmin ? '（管理者：全部の請求書）' : '（自分の担当・自分の稟議の請求書）');
     render();
   }).catch(function (e) { $('list').innerHTML = '<div class="empty">読み込めませんでした：' + esc(e.message) + '</div>'; });
+}
+
+function ringiText(r) {
+  if (!r.ringi.length) return '稟議：なし（発注書番号が空）';
+  return '稟議：' + r.ringi.map(function (g) { return g.no + ' ' + g.title; }).join('／');
 }
 
 function render() {
@@ -88,33 +93,40 @@ function render() {
     return true;
   });
   if (!items.length) {
-    $('list').innerHTML = '<div class="empty">' + (state.filter === 'wait' ? '検収がまだの稟議はありません' : '該当する稟議はありません') + '</div>';
+    $('list').innerHTML = '<div class="empty">' + (state.filter === 'wait' ? '検収がまだの請求書はありません' : '該当する請求書はありません') + '</div>';
     return;
   }
   $('list').innerHTML = items.map(function (r) {
     var chip = r.kenshu.length ? '<span class="chip ok">検収 ' + r.kenshu.length + '回</span>' : '<span class="chip wait">検収がまだ</span>';
-    return '<div class="card" data-no="' + esc(r.no) + '">' +
-      '<div class="row1"><span class="no">' + esc(r.no) + '</span>' + chip + '<span class="chip">' + esc(r.brand) + '</span></div>' +
-      '<div class="title">' + esc(r.title) + '</div>' +
-      '<div class="meta">' + esc(r.supplier) + '　' + yen(r.amount) + '　承認 ' + esc(r.approvedAt) +
-      (state.data.isAdmin ? '　申請者 ' + esc(r.requester) : '') + '</div></div>';
+    var brands = r.ringi.map(function (g) { return g.brand; }).filter(function (b, i, a) { return b && a.indexOf(b) === i; });
+    return '<div class="card" data-id="' + esc(r.id) + '">' +
+      '<div class="row1"><span class="no">' + esc(r.number) + '</span>' + chip +
+      '<span class="chip">' + esc(r.status) + '</span>' +
+      brands.map(function (b) { return '<span class="chip">' + esc(b) + '</span>'; }).join('') + '</div>' +
+      '<div class="title">' + esc(r.supplier) + '　' + yen(r.amount) + '</div>' +
+      '<div class="meta">支払期日 ' + esc(r.dueAt) + '　' + esc(ringiText(r)) +
+      (state.data.isAdmin ? '　担当 ' + esc(r.charge) : '') + '</div></div>';
   }).join('');
 }
 
-function openItem(no) {
-  var r = state.data.list.filter(function (x) { return x.no === no; })[0];
+function openItem(id) {
+  var r = state.data.list.filter(function (x) { return x.id === id; })[0];
   state.current = r; state.files = [];
   var hist = r.kenshu.length ? '<div class="hist"><b>これまでの検収</b><ul>' + r.kenshu.map(function (k) {
     return '<li>' + k.n + '回目　' + esc(k.at) + '　' + esc(k.by) + '<br><span class="note">' + esc(String(k.files).replace(/\n/g, '、')) + '</span>' +
       (k.memo ? '<br><span class="note">メモ：' + esc(k.memo) + '</span>' : '') +
       '<br><a href="' + esc(k.folder) + '" target="_blank">成果物のフォルダを開く</a></li>';
   }).join('') + '</ul></div>' : '';
+  var ringi = r.ringi.length ? r.ringi.map(function (g) {
+    return esc(g.no) + ' ' + esc(g.title) + (g.brand ? '（' + esc(g.brand) + '）' : '') +
+      (g.url ? ' <a href="' + esc(g.url) + '" target="_blank">開く</a>' : '');
+  }).join('<br>') : 'なし（請求書の明細の発注書番号に稟議番号が入っていません）';
   $('box').innerHTML =
-    '<div class="no">' + esc(r.no) + '</div><h2>' + esc(r.title) + '</h2>' +
-    '<dl><dt>取引先</dt><dd>' + esc(r.supplier) + '</dd><dt>金額（税抜）</dt><dd>' + yen(r.amount) + '</dd>' +
-    '<dt>ブランド</dt><dd>' + esc(r.brand) + '</dd><dt>申請者</dt><dd>' + esc(r.requester) + '</dd>' +
-    '<dt>承認日</dt><dd>' + esc(r.approvedAt) + '</dd>' +
-    (r.url ? '<dt>TOKIUM</dt><dd><a href="' + esc(r.url) + '" target="_blank">稟議を開く</a></dd>' : '') + '</dl>' +
+    '<div class="no">請求書 ' + esc(r.number) + '　' + esc(r.status) + '</div><h2>' + esc(r.supplier) + '　' + yen(r.amount) + '</h2>' +
+    '<dl><dt>支払期日</dt><dd>' + esc(r.dueAt) + '</dd>' +
+    '<dt>稟議</dt><dd>' + ringi + '</dd>' +
+    '<dt>担当者</dt><dd>' + esc(r.charge) + '</dd>' +
+    (r.url ? '<dt>TOKIUM</dt><dd><a href="' + esc(r.url) + '" target="_blank">請求書を開く</a></dd>' : '') + '</dl>' +
     '<b>' + (r.kenshu.length ? (r.kenshu.length + 1) + '回目の検収' : '検収する') + '</b>' +
     '<div class="drop" id="drop">成果物のファイルをここにドラッグ<br>または <label style="color:var(--acc);cursor:pointer">ファイルを選ぶ<input type="file" id="pick" multiple hidden></label></div>' +
     '<ul class="files" id="files"></ul>' +
@@ -153,11 +165,11 @@ function readB64(file) {
 
 function submit() {
   var r = state.current;
-  if (!confirm('「' + r.title + '」を検収済みにします。よろしいですか？')) return;
+  if (!confirm('請求書 ' + r.number + '（' + r.supplier + '）を検収済みにします。よろしいですか？')) return;
   var memo = $('memo').value;
   var names = [];
   busy(true, '保存先を用意しています…');
-  call('startKenshu', r.no).then(function (dest) {
+  call('startKenshu', r.id).then(function (dest) {
     var chain = Promise.resolve();
     state.files.forEach(function (f, i) {
       chain = chain.then(function () {
@@ -166,7 +178,7 @@ function submit() {
           .then(function (n) { names.push(n); });
       });
     });
-    return chain.then(function () { return call('finishKenshu', r.no, dest.folderId, names, memo); })
+    return chain.then(function () { return call('finishKenshu', r.id, dest.folderId, names, memo); })
       .then(function (res) { return { res: res, path: dest.path }; });
   }).then(function (out) {
     busy(false); closeModal();
@@ -183,7 +195,7 @@ document.querySelector('.tabs').addEventListener('click', function (e) {
 });
 $('list').addEventListener('click', function (e) {
   var c = e.target.closest('.card');
-  if (c) openItem(c.dataset.no);
+  if (c) openItem(c.dataset.id);
 });
 $('modal').addEventListener('click', function (e) { if (e.target === $('modal')) closeModal(); });
 load();
