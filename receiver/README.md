@@ -63,6 +63,22 @@ gcloud run deploy kenshu-webhook \
 - 「allUsers を追加できない」というエラーは組織の設定（ドメイン制限）。管理者に、このサービスだけ例外にしてもらう
 - `--max-instances 1 --concurrency 1` は、同じ稟議の知らせが同時に来ても書き込みがぶつからないようにするため
 
+### 4-2. 古い版を自動で消す（最初の1回だけ）
+デプロイのたびに、コードを固めた箱（コンテナイメージ）が Artifact Registry の `cloud-run-source-deploy` に1つずつたまる。
+最新の3つだけ残し、それより古く30日たったものを消すルールを付ける（Cloud Shell）：
+```bash
+cat > cleanup.json <<'EOF'
+[
+  {"name": "keep-latest-3", "action": {"type": "Keep"}, "mostRecentVersions": {"keepCount": 3}},
+  {"name": "delete-older-30d", "action": {"type": "Delete"}, "condition": {"tagState": "any", "olderThan": "30d"}}
+]
+EOF
+gcloud artifacts repositories set-cleanup-policies cloud-run-source-deploy \
+  --location asia-northeast1 --policy cleanup.json --no-dry-run
+```
+- 「残す」ルールが「消す」ルールより優先されるので、いま動いている版と直前の版は消えない
+- 予算アラート（「お支払い › 予算とアラート」で月500円など）も付けておくと、使いすぎにすぐ気づける
+
 ### 5. TOKIUM に登録する
 TOKIUM の「システム設定 › Webhook › Webhook を追加」で
 - 送信先 URL：`<Service URL>/webhook`
